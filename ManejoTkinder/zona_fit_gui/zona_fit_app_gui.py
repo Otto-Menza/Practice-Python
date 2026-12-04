@@ -1,6 +1,8 @@
 import tkinter as tk
 from tkinter import ttk
+from tkinter.messagebox import showerror, showinfo
 
+from zona_fit_gui.cliente import Cliente
 from zona_fit_gui.cliente_dao import ClienteDAO
 
 
@@ -9,11 +11,12 @@ class App(tk.Tk):
 
     def __init__(self):
         super().__init__()
+        self.id_cliente = None
         self.configurar_ventana()
         self.configurar_grid()
         self.mostrar_titulo()
         self.mostrar_formulario()
-        self.mostrar_tabla()
+        self.cargar_tabla()
         self.mostrar_botones()
 
     def configurar_ventana(self):
@@ -54,7 +57,7 @@ class App(tk.Tk):
         #publicar el frame de formulario
         self.frame_formulario.grid(row=1, column=0)
 
-    def mostrar_tabla(self):
+    def cargar_tabla(self):
         #crear el farme de la tabla
         self.frame_tabla = ttk.Frame(self)
         #Definimos los estilos de la tabla
@@ -82,9 +85,12 @@ class App(tk.Tk):
         self.tabla.configure(yscroll=scrollbar.set)
         scrollbar.grid(row=0, column=1, sticky=tk.NS)
 
+        #Asociar el evento select
+        self.tabla.bind('<<TreeviewSelect>>', self.cargar_cliente)
+
         #Publicamos la tabla
         self.tabla.grid(row=0, column=0)
-        #mostramos el frame d ela tabla
+        #mostramos el frame de la tabla
         self.frame_tabla.grid(row=1, column=1, padx=20)
 
     def mostrar_botones(self):
@@ -108,13 +114,82 @@ class App(tk.Tk):
         self.frame_botones.grid(row=2, column=0, columnspan=2, pady=20)
 
     def validar_cliente(self):
-        pass
+        #Validar los campos:
+        if(self.nombre_text_entry.get() and self.apellido_text_entry.get() and self.membresia_text_entry.get()):
+            if self.validar_membresia():
+                self.guardar_cliente()
+            else:
+                showerror(title='Atencion', message='El valor de membresia NO es númerico')
+                self.membresia_text_entry.delete(0, tk.END)
+                self.membresia_text_entry.focus_set()
+        else:
+            showerror(title='Atencion', message='Debe llenar el formulario')
+            self.nombre_text_entry.focus_set()
+
+    def validar_membresia(self):
+        try:
+            int(self.membresia_text_entry.get())
+            return True
+        except:
+            return False
+
+    def guardar_cliente(self):
+        #Recuperar los valores de las cajas de texto
+        nombre = self.nombre_text_entry.get()
+        apellido = self.apellido_text_entry.get()
+        membresia = self.membresia_text_entry.get()
+
+        #Validanos el valor de delf.id_cliente
+        if self.id_cliente is None:
+            cliente = Cliente(nombre=nombre, apellido=apellido, membresia=membresia)
+            ClienteDAO.insertar(cliente)
+            showinfo(title='Cliente agregado')
+        else:
+            cliente = Cliente(self.id_cliente, nombre, apellido, membresia)
+            ClienteDAO.actualizar(cliente)
+            showinfo(title='Actualizar', message='Cliente actualizado')
+        #Volvemos a mostrar los datos, en la tabla, y limpiamos formulario
+        self.recargar_datos()
+
+    def cargar_cliente(self, event):
+        elemento_seleccionado = self.tabla.selection()[0]
+        elemento = self.tabla.item(elemento_seleccionado)
+        cliente_tupla = elemento['values'] #tupla de valores delelemento selecionado
+        #recuperar el id del registro
+        self.id_cliente = cliente_tupla[0]
+        nombre = cliente_tupla[1]
+        apellido = cliente_tupla[2]
+        membresia = cliente_tupla[3]
+        #limpiar formulario
+        self.limpiar_formulario()
+        #cargar los valores en el formulario
+        self.nombre_text_entry.insert(0, nombre)
+        self.apellido_text_entry.insert(0, apellido)
+        self.membresia_text_entry.insert(0, membresia)
+
+    def recargar_datos(self):
+        #Cargar datos
+        self.cargar_tabla()
+        #limpiar los datos.
+        self.limpiar_datos()
 
     def eliminar_cliente(self):
-        pass
+        if self.id_cliente is None:
+            showerror(title='Atencion', message='Seleccione un cliente')
+        else:
+            cliente = Cliente(id=self.id_cliente)
+            ClienteDAO.eliminar(cliente)
+            showinfo(title='Eliminado', message='Cliente eliminado')
+            self.recargar_datos()
 
     def limpiar_datos(self):
-        pass
+        self.limpiar_formulario()
+        self.id_cliente = None
+
+    def limpiar_formulario(self):
+        self.nombre_text_entry.delete(0, tk.END)
+        self.apellido_text_entry.delete(0, tk.END)
+        self.membresia_text_entry.delete(0, tk.END)
 
 
 
